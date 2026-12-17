@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e3b2c">
+<meta name="description" content="MINT – Merge Indian Notes Together. Slide and merge rupee coins and notes to reach ₹2000.">
+<title>MINT – Rupee Merge</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="images/icon-192.png">
+<link rel="apple-touch-icon" href="images/icon-192.png">
+<style>
+:root{--bg:#0e3b2c;--bg2:#145240;--gold:#e8c25a;--gold2:#c59a2e;--cream:#f6efd9;--muted:#a9c4b8;--gap:10px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#app{max-width:480px;margin:0 auto;min-height:100%;padding:max(14px,env(safe-area-inset-top)) 16px 20px;display:flex;flex-direction:column}
+.screen{flex:1;display:flex;flex-direction:column}
+.screen[hidden]{display:none}
+/* update bar */
+#updateBar{background:var(--gold);color:#3a2600;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+#updateBar[hidden]{display:none}
+#updateBar button{background:#3a2600;color:var(--gold);padding:7px 14px;border-radius:9px;font-weight:700}
+/* home */
+#home{justify-content:center;align-items:center;text-align:center;gap:14px}
+.bigCoin{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7dc8b,var(--gold) 45%,var(--gold2));border:6px solid var(--gold2);display:grid;place-items:center;font-size:58px;font-weight:800;color:#4a2f00;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px) rotate(-4deg)}}
+h1{font-size:46px;letter-spacing:6px;margin:6px 0 0;color:var(--gold)}
+.tag{margin:0;color:var(--muted);font-size:14px;letter-spacing:.5px}
+.stats{display:flex;gap:10px;margin:10px 0 6px}
+.stat{background:var(--bg2);border-radius:14px;padding:10px 14px;min-width:96px}
+.stat span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.stat b{font-size:17px}
+.btn{width:100%;max-width:300px;padding:15px;border-radius:16px;background:var(--bg2);font-weight:700;font-size:17px;transition:transform .1s,filter .2s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--gold);color:#3a2600;box-shadow:0 6px 0 var(--gold2)}
+.btn.daily small{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:3px}
+.link{color:var(--muted);padding:10px;font-size:15px}
+/* game */
+.gbar{display:flex;align-items:center;justify-content:space-between}
+.icon{width:44px;height:44px;border-radius:12px;background:var(--bg2);font-size:22px;display:grid;place-items:center}
+.mode{font-weight:800;letter-spacing:2px;color:var(--gold)}
+.scores{display:flex;gap:10px;margin:14px 0}
+.sc{flex:1;background:var(--bg2);border-radius:14px;padding:8px 12px;text-align:center}
+.sc span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.sc b{font-size:20px}
+#board{position:relative;width:100%;aspect-ratio:1;background:#0a2e22;border-radius:18px;padding:var(--gap);touch-action:none}
+.cells,#tiles{position:absolute;inset:var(--gap);display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
+#tiles{display:block}
+.cell{background:rgba(255,255,255,.06);border-radius:12px}
+.tile{position:absolute;top:0;left:0;width:calc((100% - 3*var(--gap))/4);height:calc((100% - 3*var(--gap))/4);transition:transform .11s ease-in-out}
+.face{width:100%;height:100%;display:grid;place-items:center;font-weight:800;line-height:1}
+.coin{border-radius:50%;border:4px solid rgba(0,0,0,.18);box-shadow:inset 0 3px 0 rgba(255,255,255,.35),0 3px 6px rgba(0,0,0,.3)}
+.note{border-radius:10px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.22),0 3px 6px rgba(0,0,0,.3);position:relative;overflow:hidden}
+.note:after{content:"";position:absolute;right:-18%;top:50%;width:46%;aspect-ratio:1;transform:translateY(-50%);border-radius:50%;background:rgba(255,255,255,.12)}
+.face.spawn{animation:spawn .16s ease .1s backwards}
+.face.pop{animation:pop .2s ease .09s backwards}
+.tile.top{z-index:2}
+@keyframes spawn{from{transform:scale(0);opacity:0}}
+@keyframes pop{0%{transform:scale(0)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+.actions{display:flex;gap:10px;justify-content:center;margin-top:16px}
+.btn.small{width:auto;padding:11px 20px;font-size:15px}
+.btn:disabled{opacity:.4}
+.hint{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 0}
+/* settings */
+.page h2{margin:0;color:var(--gold);letter-spacing:2px}
+.list{background:var(--bg2);border-radius:16px;margin-top:16px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border-bottom:1px solid rgba(255,255,255,.06);font-size:15px;width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.row small{color:var(--muted)}
+.sw{width:46px;height:26px;border-radius:20px;background:#0a2e22;position:relative;transition:background .2s}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.sw.on{background:var(--gold2)}.sw.on:after{transform:translateX(20px);background:#fff}
+.howto{padding:14px 16px;font-size:14px;color:var(--muted);line-height:1.55}
+.ladder{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.ladder span{background:#0a2e22;border-radius:7px;padding:3px 7px;font-size:12px;color:var(--cream)}
+.credits{margin-top:auto;padding-top:26px;text-align:center;color:var(--muted);font-size:13px}
+.credits a img{height:42px;transition:filter .2s,transform .2s}
+.credits a:hover img{filter:brightness(.8);transform:scale(1.03)}
+.credits p{margin:6px 0 0}
+a{color:var(--gold)}
+/* modal + toast */
+#modal{position:fixed;inset:0;background:rgba(5,25,18,.72);display:grid;place-items:center;padding:20px;z-index:10;backdrop-filter:blur(3px)}
+#modal[hidden]{display:none}
+.card{background:var(--bg2);border-radius:22px;padding:24px 20px;width:100%;max-width:340px;text-align:center;animation:pop .25s ease}
+.card h2{margin:0 0 6px;color:var(--gold)}
+.card p{margin:0 0 18px;color:var(--muted);line-height:1.5}
+.mBtns{display:flex;flex-direction:column;gap:10px;align-items:center}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);background:var(--cream);color:#222;padding:10px 18px;border-radius:30px;font-size:14px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="updateBar" hidden><span>New version available</span><button id="updBtn">Update</button></div>
+
+  <section id="home" class="screen">
+    <div class="bigCoin">₹</div>
+    <h1>MINT</h1>
+    <p class="tag">Merge Indian Notes Together</p>
+    <div class="stats">
+      <div class="stat"><span>Best</span><b id="hBest">₹0</b></div>
+      <div class="stat"><span>Streak</span><b id="hStreak">0 🔥</b></div>
+    </div>
+    <button class="btn primary" id="btnPlay">Play</button>
+    <button class="btn" id="btnNew" hidden>New game</button>
+    <button class="btn daily" id="btnDaily">Daily Challenge<small id="dailyInfo">Same board for everyone today</small></button>
+    <button class="link" id="btnSettings">⚙ Settings</button>
+  </section>
+
+  <section id="game" class="screen" hidden>
+    <div class="gbar">
+      <button class="icon" id="btnBack" aria-label="Back">‹</button>
+      <div class="mode" id="modeLbl">CLASSIC</div>
+      <button class="icon" id="btnRestart" aria-label="Restart">↻</button>
+    </div>
+    <div class="scores">
+      <div class="sc"><span>Bank</span><b id="score">₹0</b></div>
+      <div class="sc"><span>Best</span><b id="best">₹0</b></div>
+    </div>
+    <div id="board">
+      <div class="cells"></div>
+      <div id="tiles"></div>
+    </div>
+    <div class="actions"><button class="btn small" id="btnUndo">↶ Undo (3)</button></div>
+    <p class="hint">Swipe to slide. Join two same coins/notes to mint the next one. Reach ₹2000!</p>
+  </section>
+
+  <section id="settings" class="screen page" hidden>
+    <div class="gbar"><button class="icon" id="btnBack2" aria-label="Back">‹</button><h2>SETTINGS</h2><span style="width:44px"></span></div>
+    <div class="list">
+      <button class="row" data-set="sound">Sound <span class="sw"></span></button>
+      <button class="row" data-set="vibe">Vibration <span class="sw"></span></button>
+    </div>
+    <div class="list">
+      <div class="howto"><b style="color:var(--cream)">How to play</b><br>Swipe up, down, left or right. All coins and notes slide together. When two of the same meet, they merge into the next one. Every merge adds its value to your bank.
+        <div class="ladder" id="ladder"></div></div>
+    </div>
+    <div class="list">
+      <a class="row" href="privacy.html" style="color:inherit;text-decoration:none">Privacy policy <small>›</small></a>
+      <button class="row" id="btnCheck">Check for updates <small id="verLbl"></small></button>
+      <button class="row" id="btnReset" style="color:#ff9b8a">Reset all data</button>
+    </div>
+    <div class="credits">
+      <a href="https://weavesolution.com/" target="_blank" rel="noopener"><img src="https://weavesolution.com/assets/logo.png" alt="Weave Solutions"></a>
+      <p>Made by Weave Solutions, Raipur</p>
+    </div>
+  </section>
+</div>
+
+<div id="modal" hidden><div class="card"><h2 id="mTitle"></h2><p id="mText"></p><div class="mBtns" id="mBtns"></div></div></div>
+<div id="toast"></div>
+
+<script>
+const APP_VERSION = '1.0.0';
+const $ = id => document.getElementById(id);
+
+/* ---------- storage (safe) ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('mint_'+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('mint_'+k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem('mint_'+k); }catch(e){} }
+};
+
+/* ---------- money ladder ---------- */
+const L = [
+  {t:'₹1',    val:1,        k:'coin', bg:'radial-gradient(circle at 35% 30%,#f2f2f2,#c4c4c4 60%,#9e9e9e)', fg:'#333'},
+  {t:'₹2',    val:2,        k:'coin', bg:'radial-gradient(circle at 35% 30%,#e9edf2,#aab4bf 60%,#7f8a96)', fg:'#222'},
+  {t:'₹5',    val:5,        k:'coin', bg:'radial-gradient(circle at 35% 30%,#f7dc8b,#e8c25a 55%,#c59a2e)', fg:'#4a2f00'},
+  {t:'₹10',   val:10,       k:'note', bg:'linear-gradient(135deg,#b07d57,#8a5a3a)', fg:'#fff'},
+  {t:'₹20',   val:20,       k:'note', bg:'linear-gradient(135deg,#d8e07c,#b5c050)', fg:'#30360a'},
+  {t:'₹50',   val:50,       k:'note', bg:'linear-gradient(135deg,#7fd3e6,#45a9c4)', fg:'#06343f'},
+  {t:'₹100',  val:100,      k:'note', bg:'linear-gradient(135deg,#bdb0e6,#8f7fcc)', fg:'#fff'},
+  {t:'₹200',  val:200,      k:'note', bg:'linear-gradient(135deg,#ffc95a,#e89a1c)', fg:'#4a2f00'},
+  {t:'₹500',  val:500,      k:'note', bg:'linear-gradient(135deg,#a9ab9f,#7b7d72)', fg:'#fff'},
+  {t:'₹2000', val:2000,     k:'note', bg:'linear-gradient(135deg,#ec6aa8,#c2367a)', fg:'#fff'},
+  {t:'₹1L',   val:100000,   k:'note', bg:'linear-gradient(135deg,#3fa877,#1f6e4c)', fg:'#fff'},
+  {t:'₹1Cr',  val:10000000, k:'note', bg:'linear-gradient(135deg,#ffe28a,#d4a32a)', fg:'#3a2600'},
+  {t:'₹100Cr',val:1e9,      k:'note', bg:'linear-gradient(135deg,#1b1b1b,#444)', fg:'#e8c25a'}
+];
+const MAX = L.length-1, WIN = 9;
+const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+/* ---------- settings ---------- */
+const settings = Object.assign({sound:true, vibe:true}, store.get('settings', {}));
+let actx = null;
+function blip(level){
+  if(!settings.sound) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = 'triangle'; o.frequency.value = 330 + level*55;
+    g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t+.15);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+.16);
+  }catch(e){}
+}
+function buzz(ms){ if(settings.vibe && navigator.vibrate) try{ navigator.vibrate(ms); }catch(e){} }
+
+/* ---------- dates / daily ---------- */
+function today(d=new Date()){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function yesterday(){ const d=new Date(); d.setDate(d.getDate()-1); return today(d); }
+function seedFor(date){ return (parseInt(date.replace(/-/g,''),10) * 2654435761) >>> 0; }
+
+/* ---------- game state ---------- */
+let S = null, grid = [], uid = 0, undoSnap = null, busy = false;
+const els = new Map();
+
+function rand(){
+  if(S.mode !== 'daily') return Math.random();
+  let t = (S.seed = (S.seed + 0x6D2B79F5) >>> 0);
+  t = Math.imul(t ^ t >>> 15, t | 1);
+  t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+function emptyGrid(){ return [0,1,2,3].map(()=>[null,null,null,null]); }
+function cellsOf(){ const a=[]; for(let r=0;r<4;r++) for(let c=0;c<4;c++) a.push(grid[r][c] ? grid[r][c].v : -1); return a; }
+function loadCells(a){ grid = emptyGrid(); a.forEach((v,i)=>{ if(v>=0) grid[i>>2][i&3] = {id:++uid, v, r:i>>2, c:i&3}; }); }
+
+function newGame(mode){
+  S = {mode, score:0, won:false, over:false, undos:3, date: mode==='daily' ? today() : null,
+       seed: mode==='daily' ? seedFor(today()) : 0, cells:null};
+  grid = emptyGrid(); undoSnap = null;
+  spawn(); spawn();
+  save(); fullRender(); updateHud();
+}
+function save(){ S.cells = cellsOf(); store.set('state_'+S.mode, S); }
+function openGame(mode){
+  const saved = store.get('state_'+mode, null);
+  if(saved && saved.cells && !(mode==='daily' && saved.date!==today())){
+    S = saved; loadCells(S.cells); undoSnap = null; fullRender(); updateHud();
+  } else newGame(mode);
+  $('modeLbl').textContent = mode==='daily' ? 'DAILY · '+today().slice(5).split('-').reverse().join('/') : 'CLASSIC';
+  $('btnUndo').hidden = mode==='daily';
+  if(S.over) setTimeout(showOver, 150);
+}
+
+function spawn(){
+  const empty = [];
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(!grid[r][c]) empty.push([r,c]);
+  if(!empty.length) return null;
+  const [r,c] = empty[Math.floor(rand()*empty.length)];
+  const t = {id:++uid, v: rand()<0.9 ? 0 : 1, r, c, isNew:true};
+  grid[r][c] = t; return t;
+}
+
+function canMove(){
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++){
+    const t = grid[r][c]; if(!t) return true;
+    if(t.v<MAX && ((c<3 && grid[r][c+1] && grid[r][c+1].v===t.v) || (r<3 && grid[r+1][c] && grid[r+1][c].v===t.v))) return true;
+  }
+  return false;
+}
+
+function move(dir){ // 0 up, 1 right, 2 down, 3 left
+  if(!S || S.over || busy || !$('modal').hidden) return;
+  const snap = {cells:cellsOf(), score:S.score, seed:S.seed, won:S.won};
+  let moved = false, gained = 0, top = -1;
+  const removed = [], created = [];
+  for(const row of grid) for(const t of row) if(t) t.isNew = false;
+  for(let i=0;i<4;i++){
+    const pos = [];
+    for(let k=0;k<4;k++) pos.push(dir===0?[k,i]:dir===2?[3-k,i]:dir===3?[i,k]:[i,3-k]);
+    const line = pos.map(([r,c])=>grid[r][c]).filter(Boolean);
+    pos.forEach(([r,c])=>grid[r][c]=null);
+    const out = [];
+    for(const t of line){
+      const last = out[out.length-1];
+      if(last && !last.src && last.tile.v===t.v && t.v<MAX){
+        const nt = {id:++uid, v:t.v+1};
+        last.src = [last.tile, t]; last.tile = nt;
+        gained += L[nt.v].val; top = Math.max(top, nt.v);
+      } else out.push({tile:t});
+    }
+    out.forEach((e,k)=>{
+      const [r,c] = pos[k];
+      if(e.src){
+        moved = true;
+        e.src.forEach(s=>{ s.r=r; s.c=c; removed.push(s); });
+        e.tile.r=r; e.tile.c=c; created.push(e.tile);
+      } else if(e.tile.r!==r || e.tile.c!==c){ moved = true; e.tile.r=r; e.tile.c=c; }
+      grid[r][c] = e.tile;
+    });
+  }
+  if(!moved) return;
+  undoSnap = S.mode==='daily' ? null : snap;
+  S.score += gained;
+  if(top>=0){ blip(top); buzz(12); }
+  if(S.mode==='daily') markStreak();
+  spawn();
+  render(removed, created);
+  if(top>=WIN && !S.won){ S.won = true; setTimeout(showWin, 320); }
+  if(!canMove()){ S.over = true; setTimeout(showOver, 420); }
+  recordBest(); save(); updateHud();
+  busy = true; setTimeout(()=>busy=false, 90);
+}
+
+/* ---------- rendering ---------- */
+function makeTile(t, cls){
+  const el = document.createElement('div'); el.className = 'tile';
+  const f = document.createElement('div'), d = L[t.v];
+  f.className = 'face ' + d.k + (cls ? ' '+cls : '');
+  f.style.background = d.bg; f.style.color = d.fg;
+  const n = d.t.length;
+  f.style.fontSize = n<=2 ? 'clamp(20px,8vw,36px)' : n===3 ? 'clamp(18px,7vw,32px)' : n===4 ? 'clamp(15px,5.4vw,25px)' : n===5 ? 'clamp(13px,4.8vw,22px)' : 'clamp(11px,3.8vw,18px)';
+  f.textContent = d.t;
+  el.appendChild(f); place(el, t);
+  $('tiles').appendChild(el); els.set(t.id, el);
+  return el;
+}
+function place(el, t){ el.style.transform = `translate(calc(${t.c} * (100% + var(--gap))), calc(${t.r} * (100% + var(--gap))))`; }
+function fullRender(){ $('tiles').innerHTML=''; els.clear(); for(const row of grid) for(const t of row) if(t) makeTile(t); }
+function render(removed, created){
+  const live = new Set();
+  removed.forEach(s=>{ const el = els.get(s.id); if(el){ place(el, s); els.delete(s.id); setTimeout(()=>el.remove(), 120); } });
+  for(const row of grid) for(const t of row){
+    if(!t) continue; live.add(t.id);
+    const el = els.get(t.id);
+    if(el) place(el, t);
+    else { const n = makeTile(t, created.includes(t) ? 'pop' : 'spawn'); if(created.includes(t)) n.classList.add('top'); }
+  }
+  for(const [id,el] of els) if(!live.has(id)){ el.remove(); els.delete(id); }
+}
+
+/* ---------- scores / streak ---------- */
+function recordBest(){
+  if(S.mode==='daily'){
+    const d = store.get('daily', {});
+    if(d.date!==S.date) { d.date = S.date; d.best = 0; }
+    d.best = Math.max(d.best||0, S.score); store.set('daily', d);
+  } else store.set('best', Math.max(store.get('best',0), S.score));
+}
+function markStreak(){
+  const st = store.get('streak', {last:null, n:0}), t = today();
+  if(st.last===t) return;
+  st.n = st.last===yesterday() ? st.n+1 : 1; st.last = t; store.set('streak', st);
+}
+function streakNow(){ const st = store.get('streak', {last:null,n:0}); return (st.last===today()||st.last===yesterday()) ? st.n : 0; }
+function bestFor(mode){ if(mode==='daily'){ const d=store.get('daily',{}); return d.date===today() ? d.best||0 : 0; } return store.get('best',0); }
+function topTile(){ let m=0; for(const row of grid) for(const t of row) if(t && t.v>m) m=t.v; return m; }
+function updateHud(){
+  $('score').textContent = money(S.score);
+  $('best').textContent = money(Math.max(bestFor(S.mode), S.score));
+  const b = $('btnUndo'); b.textContent = `↶ Undo (${S.undos})`; b.disabled = !undoSnap || S.undos<=0;
+}
+function refreshHome(){
+  $('hBest').textContent = money(store.get('best',0));
+  $('hStreak').textContent = streakNow() + ' 🔥';
+  const saved = store.get('state_classic', null), has = saved && !saved.over && saved.score>0;
+  $('btnPlay').textContent = has ? 'Continue' : 'Play';
+  $('btnNew').hidden = !has;
+  const db = bestFor('daily');
+  $('dailyInfo').textContent = db ? `Today's best: ${money(db)}` : 'Same board for everyone today';
+}
+
+/* ---------- modal / toast / share ---------- */
+function modal(title, text, buttons){
+  $('mTitle').textContent = title; $('mText').innerHTML = text;
+  const box = $('mBtns'); box.innerHTML = '';
+  buttons.forEach(([label, fn, primary])=>{
+    const b = document.createElement('button'); b.className = 'btn' + (primary?' primary':''); b.textContent = label;
+    b.onclick = ()=>{ $('modal').hidden = true; fn && fn(); }; box.appendChild(b);
+  });
+  $('modal').hidden = false;
+}
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+function share(){
+  const url = location.href.split('#')[0];
+  const txt = `I banked ${money(S.score)} in MINT 💰${S.mode==='daily'?' (Daily Challenge '+S.date+')':''}\nTop note: ${L[topTile()].t}\nCan you beat me? ${url}`;
+  if(navigator.share) navigator.share({title:'MINT', text:txt}).catch(()=>{});
+  else if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('Copied to clipboard')).catch(()=>toast('Could not copy'));
+}
+function showWin(){ modal('₹2000 minted! 🎉', `You made the ₹2000 note.<br>Keep going for ₹1 Lakh?`, [['Keep playing',null,true],['Share',share]]); }
+function showOver(){
+  const daily = S.mode==='daily';
+  modal('No more moves', `You banked <b style="color:var(--cream)">${money(S.score)}</b><br>Top note: ${L[topTile()].t}${daily?'<br>A new board comes tomorrow.':''}`,
+    [[daily?'Try again':'New game', ()=>newGame(S.mode), true], ['Share', share], ['Home', ()=>go('')]]);
+}
+
+/* ---------- navigation ---------- */
+function go(h){ location.hash = h; }
+function route(){
+  const h = location.hash.replace('#','');
+  $('modal').hidden = true;
+  ['home','game','settings'].forEach(s=>$(s).hidden = true);
+  if(h==='play' || h==='daily'){ $('game').hidden = false; const m = h==='play'?'classic':'daily'; if(!S || S.mode!==m || (m==='daily' && S.date!==today())) openGame(m); else updateHud(); }
+  else if(h==='settings'){ $('settings').hidden = false; drawSettings(); }
+  else { $('home').hidden = false; refreshHome(); }
+}
+window.addEventListener('hashchange', route);
+$('btnPlay').onclick = ()=>{ S=null; go('play'); };
+$('btnNew').onclick = ()=>{ store.del('state_classic'); S=null; go('play'); };
+$('btnDaily').onclick = ()=>{ S=null; go('daily'); };
+$('btnSettings').onclick = ()=>go('settings');
+$('btnBack').onclick = $('btnBack2').onclick = ()=>go('');
+$('btnRestart').onclick = ()=>modal('Restart?', 'Your current game will be lost.', [['Restart', ()=>newGame(S.mode), true], ['Cancel']]);
+$('btnUndo').onclick = ()=>{
+  if(!undoSnap || S.undos<=0 || S.mode==='daily') return;
+  S.score = undoSnap.score; S.seed = undoSnap.seed; S.won = undoSnap.won; S.over = false; S.undos--;
+  loadCells(undoSnap.cells); undoSnap = null; fullRender(); save(); updateHud();
+};
+
+/* ---------- input ---------- */
+document.addEventListener('keydown', e=>{
+  if($('game').hidden) return;
+  const k = {ArrowUp:0,KeyW:0,ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:3,KeyA:3}[e.code];
+  if(k!==undefined){ e.preventDefault(); move(k); }
+});
+let tx=0, ty=0, tracking=false;
+const board = $('board');
+board.addEventListener('pointerdown', e=>{ tx=e.clientX; ty=e.clientY; tracking=true; });
+board.addEventListener('pointerup', e=>{
+  if(!tracking) return; tracking=false;
+  const dx=e.clientX-tx, dy=e.clientY-ty;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24) return;
+  move(Math.abs(dx)>Math.abs(dy) ? (dx>0?1:3) : (dy>0?2:0));
+});
+board.addEventListener('pointercancel', ()=>tracking=false);
+
+/* ---------- settings screen ---------- */
+function drawSettings(){
+  document.querySelectorAll('[data-set]').forEach(r=>r.querySelector('.sw').classList.toggle('on', !!settings[r.dataset.set]));
+  $('verLbl').textContent = 'v'+APP_VERSION;
+  $('ladder').innerHTML = L.slice(0,12).map(d=>`<span>${d.t}</span>`).join('›');
+}
+document.querySelectorAll('[data-set]').forEach(r=>r.onclick=()=>{ const k=r.dataset.set; settings[k]=!settings[k]; store.set('settings',settings); drawSettings(); if(k==='vibe') buzz(20); });
+$('btnReset').onclick = ()=>modal('Reset all data?', 'Best scores, streak and saved games will be deleted from this phone.', [['Reset', ()=>{ ['state_classic','state_daily','best','daily','streak'].forEach(store.del); S=null; toast('All data cleared'); }, true], ['Cancel']]);
+$('btnCheck').onclick = ()=>checkUpdate(true);
+
+/* ---------- updates ---------- */
+async function checkUpdate(manual){
+  try{
+    const r = await fetch('version.json?t='+Date.now(), {cache:'no-store'});
+    const {version} = await r.json();
+    if(version && version!==APP_VERSION){ $('updateBar').hidden = false; $('updateBar').querySelector('span').textContent = `New version v${version} available`; if(manual) toast('Update available'); }
+    else if(manual) toast('You are on the latest version');
+  }catch(e){ if(manual) toast('Could not check — are you online?'); }
+}
+$('updBtn').onclick = async ()=>{
+  try{
+    if('serviceWorker' in navigator){ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }
+    if(window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+  }catch(e){}
+  location.reload();
+};
+
+/* ---------- start ---------- */
+$('board').querySelector('.cells').innerHTML = '<div class="cell"></div>'.repeat(16);
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+route();
+checkUpdate(false);
+</script>
+</body>
+</html>
